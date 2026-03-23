@@ -1,0 +1,197 @@
+﻿@{
+    ViewData["Title"] = "Professional Konverter";
+}
+
+<style>
+    .drop-zone {
+        border: 2px dashed #0d6efd; border-radius: 15px; padding: 3rem; text-align: center;
+        background-color: #f8f9fa; cursor: pointer; transition: 0.3s;
+    }
+    .drop-zone:hover, .drop-zone.dragover { background-color: #e9ecef; border-color: #198754; }
+    .preview-container { height: 70vh; border: 1px solid #ddd; border-radius: 10px; overflow: hidden; }
+</style>
+
+<div class="container-fluid mt-4 px-4">
+    <div id="uploadStep" class="row justify-content-center">
+        <div class="col-md-6">
+            <div class="text-center mb-4">
+                <h2 class="fw-bold"><i class="fas fa-exchange-alt text-primary"></i> Aqlli Konverter</h2>
+                <p class="text-muted">PDF dan Word ga yoki Word dan PDF ga.</p>
+            </div>
+            <div class="drop-zone shadow-sm" id="dropZone" onclick="document.getElementById('fileInput').click()">
+                <i class="fas fa-file-upload fa-4x text-primary mb-3"></i>
+                <h5>Faylni tanlash yoki sudrab tashlang</h5>
+                <p class="small text-muted mb-0">PDF yoki Word (Maks: 100MB)</p>
+                <input type="file" id="fileInput" class="d-none" accept=".pdf,.doc,.docx" onchange="handleFileSelect(this.files)">
+            </div>
+        </div>
+    </div>
+
+    <div id="workspaceStep" class="row d-none">
+        <div class="col-md-8 mb-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span class="fw-bold"><i class="fas fa-eye text-info"></i> Hujjat Ko'rinishi</span>
+                    <button class="btn btn-sm btn-outline-secondary" onclick="resetWorkspace()">Boshqa fayl</button>
+                </div>
+                <div class="card-body p-0 preview-container" id="previewArea"></div>
+            </div>
+        </div>
+
+        <div class="col-md-4 mb-3">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-sliders-h text-warning"></i> Format Sozlamalari</h5>
+                </div>
+                <div class="card-body bg-light">
+                    <div class="alert alert-info py-2 mb-4">
+                        <i id="fileIcon" class="fas fa-file"></i> <strong id="workFileName">fayl</strong>
+                    </div>
+
+                    <div id="formatSettings">
+                        <p id="formatSettingsText" class="text-muted small mb-3">Konvertatsiyadan oldin hujjatning umumiy dizaynini o'zgartirishingiz mumkin.</p>
+                        
+                        <div class="form-check form-switch mb-4 pb-3 border-bottom">
+                            <input class="form-check-input" type="checkbox" id="keepOriginal" checked onchange="toggleSettings()">
+                            <label class="form-check-label fw-bold text-dark" for="keepOriginal">Original holatda qoldirish</label>
+                        </div>
+
+                        <div id="customSettings" style="display: none;" class="mb-4">
+                            <div class="mb-3">
+                                <label class="form-label text-muted small fw-bold">Barcha matn shrifti:</label>
+                                <select class="form-select" id="fontFamily">
+                                    <option value="">(Asl shriftni saqlash)</option>
+                                    <option value="Arial">Arial</option>
+                                    <option value="Times New Roman">Times New Roman</option>
+                                    <option value="Calibri">Calibri</option>
+                                </select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-muted small fw-bold">Matn rangi:</label>
+                                <input type="color" class="form-control form-control-color w-100" id="textColor" value="#000000">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label text-muted small fw-bold">Sarlavhalar o'lchami (px):</label>
+                                <input type="number" class="form-control" id="headingSize" placeholder="Masalan: 18">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-footer bg-white border-0 p-3">
+                    <button class="btn btn-primary w-100 btn-lg shadow-sm" id="btnConvert" onclick="startConversion()">
+                        <i class="fas fa-sync-alt me-2"></i> <span id="btnText">Konvertatsiyani boshlash</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentFile = null;
+
+        const dropZone = document.getElementById('dropZone');
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault(); dropZone.classList.remove('dragover');
+            if (e.dataTransfer.files.length) handleFileSelect(e.dataTransfer.files);
+        });
+
+        function handleFileSelect(files) {
+            if (files.length === 0) return;
+            currentFile = files[0];
+            if (currentFile.size > 104857600) { alert("Fayl 100MB dan oshmasligi kerak!"); return; }
+
+            const ext = currentFile.name.split('.').pop().toLowerCase();
+            if(ext !== 'pdf' && ext !== 'doc' && ext !== 'docx') { alert("Faqat PDF yoki Word!"); return; }
+
+            document.getElementById('uploadStep').classList.add('d-none');
+            document.getElementById('workspaceStep').classList.remove('d-none');
+            document.getElementById('workFileName').textContent = currentFile.name;
+
+            const previewArea = document.getElementById('previewArea');
+            const btnText = document.getElementById('btnText');
+            const settingsText = document.getElementById('formatSettingsText');
+
+            if (ext === 'pdf') {
+                const fileUrl = URL.createObjectURL(currentFile);
+                previewArea.innerHTML = `<object data="${fileUrl}#toolbar=0" type="application/pdf" style="width:100%; height:100%; border:none;">Brauzeringiz PDF o'qimaydi.</object>`;
+                document.getElementById('fileIcon').className = "fas fa-file-pdf text-danger";
+                btnText.textContent = "Word qilib yuklash";
+                settingsText.textContent = "Word formatiga o'tkazishdan oldin hujjat dizaynini o'zgartirishingiz mumkin.";
+            } else {
+                previewArea.innerHTML = `<div class="d-flex flex-column align-items-center justify-content-center h-100 bg-light text-muted">
+                                            <i class="fas fa-file-word fa-5x text-primary mb-3"></i>
+                                            <h4>Word Hujjati</h4>
+                                            <p>Konvertatsiyaga va formatlashga tayyor!</p>
+                                         </div>`;
+                document.getElementById('fileIcon').className = "fas fa-file-word text-primary";
+                btnText.textContent = "PDF qilib yuklash";
+                settingsText.textContent = "PDF formatiga qotirishdan oldin hujjat dizaynini o'zgartirishingiz mumkin.";
+            }
+        }
+
+        function toggleSettings() {
+            const isOriginal = document.getElementById('keepOriginal').checked;
+            document.getElementById('customSettings').style.display = isOriginal ? 'none' : 'block';
+        }
+
+        function resetWorkspace() {
+            currentFile = null;
+            document.getElementById('fileInput').value = '';
+            document.getElementById('workspaceStep').classList.add('d-none');
+            document.getElementById('uploadStep').classList.remove('d-none');
+            document.getElementById('previewArea').innerHTML = '';
+            document.getElementById('keepOriginal').checked = true;
+            toggleSettings();
+        }
+
+        async function startConversion() {
+            if (!currentFile) return;
+            const btn = document.getElementById('btnConvert');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> Kuting...';
+            btn.disabled = true;
+
+            const ext = currentFile.name.split('.').pop().toLowerCase();
+            const formData = new FormData();
+            formData.append('File', currentFile);
+            
+            formData.append('KeepOriginal', document.getElementById('keepOriginal').checked);
+            if (!document.getElementById('keepOriginal').checked) {
+                formData.append('FontFamily', document.getElementById('fontFamily').value);
+                formData.append('TextColorHex', document.getElementById('textColor').value);
+                if (document.getElementById('headingSize').value) {
+                    formData.append('HeadingFontSize', document.getElementById('headingSize').value);
+                }
+            }
+
+            const apiUrl = ext === 'pdf' ? '/Converter/ConvertPdfToWord' : '/Converter/ConvertWordToPdf';
+
+            try {
+                const response = await fetch(apiUrl, { method: 'POST', body: formData });
+                if (response.ok) {
+                    const blob = await response.blob();
+                    const downloadUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = downloadUrl;
+                    a.download = ext === 'pdf' ? currentFile.name.replace('.pdf', '.docx') : currentFile.name.replace(new RegExp(`\\.${ext}$`, 'i'), '.pdf');
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(downloadUrl);
+                } else {
+                    const err = await response.json();
+                    alert("Xatolik: " + err.message);
+                }
+            } catch (error) {
+                alert("Tarmoq yoki server xatosi yuz berdi.");
+            } finally {
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        }
+    </script>
+}

@@ -1,0 +1,179 @@
+﻿@model PdfBundleApp.Core.ViewModels.BundleDetailsViewModel
+
+<link rel="stylesheet" href="https://unpkg.com/dropzone@5/dist/min/dropzone.min.css" type="text/css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+<style>
+    .dropzone { border: 2px dashed #0087F7; border-radius: 5px; background: white; min-height: 200px; padding: 20px;}
+    .dropzone .dz-message { font-weight: 400; color: #666; margin-top: 2rem;}
+</style>
+
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2>@Model.Bundle.Title Muharriri</h2>
+        <button id="btnGeneratePdf" class="btn btn-danger" onclick="generatePdf()">
+            <i class="fas fa-file-pdf"></i> Yakuniy PDF Yaratish
+        </button>
+    </div>
+    <hr />
+
+    <div class="row">
+        <div class="col-md-5">
+            <div class="card shadow-sm">
+                <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                    <span class="fw-bold"><i class="fas fa-sitemap text-primary"></i> Hujjatlar strukturasi</span>
+                    <button class="btn btn-sm btn-primary" onclick="addNewSection(null)">
+                        <i class="fas fa-plus"></i> Asosiy bo'lim
+                    </button>
+                </div>
+                <div class="card-body p-2">
+                    <div id="sections-tree">
+                        @if (!Model.RootSections.Any())
+                        {
+                            <div class="text-center text-muted p-3">
+                                <small>Hozircha papkalar yo'q. "Asosiy bo'lim" qo'shing.</small>
+                            </div>
+                        }
+                        @foreach (var section in Model.RootSections)
+                        {
+                            @await Html.PartialAsync("_SectionItem", section)
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white">
+                    <h5 id="current-section-title" class="mb-0 text-muted">
+                        <i class="fas fa-folder-open text-warning"></i> Bo'limni tanlang...
+                    </h5>
+                </div>
+                <div class="card-body bg-light" id="section-details-panel">
+                    <div class="text-center p-5 text-muted mt-5">
+                        <i class="fas fa-arrow-left fa-3x mb-3 text-secondary"></i>
+                        <h5>Fayllarni yuklash uchun...</h5>
+                        <p>Chap tomondan biror papkani tanlang (Mitti yuklash tugmasini bosing)</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
+    <script src="https://unpkg.com/dropzone@5/dist/min/dropzone.min.js"></script>
+    
+    <script>
+        Dropzone.autoDiscover = false; // Dropzone o'z-o'zidan ishga tushib ketmasligi uchun
+
+        // 1. Yangi papka qo'shish logikasi
+        function addNewSection(parentId) {
+            let title = prompt("Bo'lim nomini kiriting:");
+            if (!title) return;
+
+            fetch('/Bundle/AddSection', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    bundleId: '@Model.Bundle.Id',
+                    parentId: parentId,
+                    title: title
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload(); // Sahifani yangilab papkani ko'rsatamiz
+                } else {
+                    alert("Xatolik: " + data.message);
+                }
+            })
+            .catch(err => alert("Tizimda xatolik yuz berdi."));
+        }
+
+        // 2. Fayl yuklash (Dropzone) darchasini ochish
+        function loadFiles(sectionId, sectionTitle) {
+            document.getElementById('current-section-title').innerHTML = `<i class="fas fa-folder-open text-warning"></i> ${sectionTitle} - Fayllari`;
+
+            const panel = document.getElementById('section-details-panel');
+            panel.innerHTML = `
+                <form action="/Bundle/UploadFile" class="dropzone" id="myDropzone">
+                    <input type="hidden" name="sectionId" value="${sectionId}" />
+                    <div class="dz-message" data-dz-message>
+                        <span><i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i><br/>PDF fayllarni shu yerga sudrab tashlang yoki bosing</span>
+                    </div>
+                </form>
+            `;
+
+            new Dropzone("#myDropzone", {
+                maxFilesize: 50,
+                // O'zgarish shu yerda: pdf, doc va docx ga ruxsat beramiz
+                acceptedFiles: ".pdf,.doc,.docx", 
+                dictInvalidFileType: "Faqat PDF va Word fayllar yuklash mumkin!",
+                success: function(file, response) {
+                    if(response.success) {
+                        file.previewElement.classList.add("dz-success");
+                    }
+                },
+                error: function(file, response) {
+                    alert("Fayl yuklashda xatolik yuz berdi!");
+                }
+            });
+        }
+
+        // 3. Yakuniy PDF Yaratish
+        function generatePdf() {
+            const btn = document.getElementById('btnGeneratePdf');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Yaratilmoqda...';
+            btn.disabled = true;
+
+            fetch('/Bundle/GeneratePdf', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ bundleId: '@Model.Bundle.Id' })
+            })
+            .then(res => res.json())
+            .then(data => {
+                btn.innerHTML = '<i class="fas fa-file-pdf"></i> Yakuniy PDF Yaratish';
+                btn.disabled = false;
+
+                if (data.success) {
+                    window.open(data.url, '_blank'); // Tayyor PDF ni yangi tabda ochish
+                } else {
+                    alert("Xatolik: " + data.message);
+                }
+            })
+            .catch(err => {
+                alert("Kutilmagan xatolik yuz berdi.");
+                btn.innerHTML = '<i class="fas fa-file-pdf"></i> Yakuniy PDF Yaratish';
+                btn.disabled = false;
+            });
+        }
+
+        // 4. Papkalarni sichqoncha bilan tartiblash (Sortable.js)
+        document.addEventListener('DOMContentLoaded', function () {
+            const nestedSortables = document.querySelectorAll('.sub-sections, #sections-tree');
+            nestedSortables.forEach(el => {
+                new Sortable(el, {
+                    group: 'nested',
+                    animation: 150,
+                    fallbackOnBody: true,
+                    swapThreshold: 0.65,
+                    onEnd: function (evt) {
+                        const parentId = evt.to.closest('.section-item')?.id.replace('section-', '') || null;
+                        const itemIds = Array.from(evt.to.children).map(child => child.id.replace('section-', ''));
+                        
+                        fetch('/Bundle/ReorderSections', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ sectionIds: itemIds, newParentId: parentId })
+                        });
+                    }
+                });
+            });
+        });
+    </script>
+}

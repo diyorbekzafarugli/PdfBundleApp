@@ -1,0 +1,66 @@
+﻿@model IEnumerable<PdfBundleApp.Core.Entities.Bundle>
+
+<div class="container mt-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2>Mening Hujjatlarim (Bundles)</h2>
+        <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createBundleModal">
+            <i class="fas fa-plus"></i> Yangi Loyiha
+        </button>
+    </div>
+
+    <div class="row">
+        @if (!Model.Any())
+        {
+            <div class="col-12 text-center text-muted p-5 border rounded bg-light">
+                <i class="fas fa-folder-open fa-3x mb-3"></i>
+                <h5>Hali hech qanday loyiha yaratilmagan</h5>
+                <p>Yuqoridagi "Yangi Loyiha" tugmasini bosib ishni boshlang.</p>
+            </div>
+        }
+        else
+        {
+            @foreach (var bundle in Model)
+            {
+                <div class="col-md-4 mb-3">
+                    <div class="card shadow-sm h-100">
+                        <div class="card-body">
+                            <h5 class="card-title text-primary"><i class="fas fa-book"></i> @bundle.Title</h5>
+                            <p class="card-text text-muted">@bundle.Description</p>
+                        </div>
+                        <div class="card-footer bg-white border-0 text-end">
+                            <a href="/Bundle/Details/@bundle.Id" class="btn btn-outline-success btn-sm">
+                                Muharrirga kirish <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        }
+    </div>
+</div>
+
+<div class="modal fade" id="createBundleModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <form action="/Bundle/Create" method="post">
+                <div class="modal-header">
+                    <h5 class="modal-title">Yangi Loyiha Yaratish</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label>Loyiha nomi (Title)</label>
+                        <input type="text" name="title" class="form-control" required placeholder="Masalan: 2026-yilgi Hisobotlar" />
+                    </div>
+                    <div class="mb-3">
+                        <label>Qisqacha ta'rif (Description)</label>
+                        <textarea name="description" class="form-control" rows="3"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-primary">Yaratish va Davom etish</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
